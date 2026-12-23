@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+.env
+.streamlit/secrets.toml
+brief/
+data/
+learn/
+MASTER_PROMPT.md
