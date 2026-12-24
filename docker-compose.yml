@@ -15,6 +15,9 @@ services:
       - "8000:8000"
     env_file:
       - .env
+    environment:
+      # WHY: inside the container "localhost" is the app itself; the DB host is `db`.
+      DATABASE_URL: postgresql+psycopg://ndr:ndr@db:5432/ndr_rescue
     depends_on:
       - db
 

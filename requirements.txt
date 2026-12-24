@@ -1,6 +1,7 @@
 # Pinned after checking installed versions + Streamlit docs for st.App.
+# WHY fastapi>=0.116: 0.115.x needs starlette<0.42 but streamlit 1.68 needs starlette>=0.46.
 streamlit==1.68.0
-fastapi==0.115.6
+fastapi==0.135.4
 uvicorn[standard]==0.34.0
 sqlalchemy==2.0.36
 psycopg[binary]==3.2.3
