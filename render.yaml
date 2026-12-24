@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: doorsaathi-ndr-rescue
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: TMS_API_KEY
+        sync: false
+      - key: ENABLE_EVAL_HOOKS
+        value: "false"
