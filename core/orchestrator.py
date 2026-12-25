@@ -85,7 +85,8 @@ def _handle(ctx: Ctx, conv: Conversation, text: str, *, tms_key: str, tenant_id:
         conv.language = lang
     lang = conv.language
     _store(ctx.session, conv, "in", text)
-    log_timeline(ctx.session, conv.awb, "MESSAGE_RECEIVED", mask(text)[:200])
+    # WHY: MESSAGE_RECEIVED keeps the kind, never the raw text — the DB is not a log sink for PII.
+    log_timeline(ctx.session, conv.awb, "MESSAGE_RECEIVED", f"{len(text)} chars")
     ctx.session.commit()
 
     if conv.state in (ST.HUMAN_TAKEOVER,):
@@ -153,15 +154,19 @@ def _collect(ctx: Ctx, conv: Conversation, lang: str, intent: P.Intent, pending:
     reason = conv.reason_code
     if intent.kind == "offtopic":
         return [_send(ctx, conv, T.render(T.REDIRECT, lang, opener=T.opener(reason, lang)))]
-    if _mentions_day_or_slot(intent) and reason in ("CUSTOMER_NOT_REACHABLE", "FUTURE_DELIVERY_REQUESTED",
-                                                    "COD_NOT_READY", "CUSTOMER_REFUSED", "ADDRESS_ISSUE"):
+    # WHY day/slot wins over a weak address parse ("Main ghar pe nahi tha, parso..."):
+    # without this, Hinglish reattempts land in the address path with empty pendings.
+    if intent.kind in ("address",):
+        # WHY: Devanagari/Hindi+day-word turns misparse as hollow addresses ("haan chahiye, parson...")
+        # with empty fields — treat those as slot proposals, never book empty addresses.
+        if _mentions_day_or_slot(intent) and not intent.pincode and (
+                not intent.line1 or len(intent.line1) < 12) and not intent.landmark:
+            return _collect_slot(ctx, conv, lang, intent, pending)
+        return _collect_address(ctx, conv, lang, intent, pending, partial_ok=True)
+    if _mentions_day_or_slot(intent):
         return _collect_slot(ctx, conv, lang, intent, pending)
     if intent.kind in ("redeliver", "reattempt", "yes"):
         return _collect_slot(ctx, conv, lang, intent, pending)
-    if intent.kind in ("address",):
-        return _collect_address(ctx, conv, lang, intent, pending, partial_ok=True)
-    if intent.kind in ("address",) or (reason == "ADDRESS_ISSUE" and intent.pincode):
-        return _collect_address(ctx, conv, lang, intent, pending, partial_ok=True)
     if intent.kind == "prepaid":
         pending.action = "prepaid"
         _go(ctx.session, conv, conv.state, "intent_ready")
@@ -217,7 +222,8 @@ def _collect_address(ctx: Ctx, conv: Conversation, lang: str, intent: P.Intent,
     # WHY: merge follow-ups — a lone pincode ("Sorry, 400021 hai") completes the earlier address.
     if intent.kind == "address":
         # WHY: ignore filler-only follow-ups ("Sorry, 411021 hai") — keep the earlier line1/landmark.
-        if intent.line1 and len(intent.line1) > 8:
+        # ("Sorry" is 5 chars; a real correction like "Sorry, MG Road 12" is longer.)
+        if intent.line1 and len(intent.line1) > 12:
             pending.line1 = intent.line1
         if intent.landmark:
             pending.landmark = intent.landmark
@@ -278,6 +284,14 @@ def _do_write(ctx: Ctx, conv: Conversation, lang: str, pending: Pending,
     payload, action = _payload_for(pending)
     if not action:
         return [_send(ctx, conv, T.render(T.HAND_TO_OPS, lang))]
+    # WHY G2: a disallowed action is offered to ops (timeline), never executed.
+    gate = {"reattempt": "reattempt", "address": "address", "payment-mode": "prepaid", "rto": "rto"}
+    if not _brand_allows(conv, gate.get(action, action)):
+        log_timeline(ctx.session, conv.awb, "BRAND_BLOCKED",
+                     f"{conv.brand} disallows {action}; offered to ops")
+        _go(ctx.session, conv, conv.state, "write_failed")
+        ctx.session.commit()
+        return [_send(ctx, conv, T.render(T.HAND_TO_OPS, lang))]
     try:
         row = book_write(ctx.session, tenant_id=tenant_id or conv.tenant_id, ndr_id=conv.ndr_id,
                          awb=conv.awb, action=action, payload=payload)
@@ -306,6 +320,11 @@ def _payload_for(pending: Pending) -> tuple[dict, str]:
     if pending.action == "rto":
         return {"reason": "customer confirmed return"}, "rto"
     return {}, ""
+
+
+def _brand_allows(conv: Conversation, action: str) -> bool:
+    from core import brands as B
+    return B.is_allowed(conv.brand or "default", action)
 
 
 def _booked_text(action: str, lang: str, pending: Pending) -> str:
@@ -366,7 +385,8 @@ def _store(session: Session, conv: Conversation, direction: str, text: str) -> N
 def _say(ctx: Ctx, conv: Conversation, text: str) -> None:
     from datetime import datetime
     _store(ctx.session, conv, "out", text)
-    log_timeline(ctx.session, conv.awb, "MESSAGE_SENT", mask(text)[:200])
+    # WHY: bot texts are templates (no PII by construction) — log a prefix for debugging.
+    log_timeline(ctx.session, conv.awb, "MESSAGE_SENT", text[:80])
     conv.last_bot_at = datetime.now()
 
 

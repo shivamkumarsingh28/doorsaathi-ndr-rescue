@@ -152,9 +152,9 @@ def _send_reminder(session, conv: Conversation) -> None:
 def _say_ctx(session, conv: Conversation, text: str) -> None:
     from datetime import datetime
     from core.db import Message
-    from core.privacy import mask
     session.add(Message(conversation_id=conv.id, direction="out", text=text))
-    session.add(Timeline(awb=conv.awb, event="MESSAGE_SENT", detail=mask(text)[:200]))
+    # WHY: bot texts are templates (no PII by construction) — log a prefix for debugging.
+    session.add(Timeline(awb=conv.awb, event="MESSAGE_SENT", detail=text[:80]))
     conv.last_bot_at = datetime.now()
     session.add(conv)
 

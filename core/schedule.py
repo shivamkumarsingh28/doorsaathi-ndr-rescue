@@ -15,6 +15,7 @@ DAY_WORDS: tuple[tuple[str, int], ...] = (
     ("परसों", 2),
     ("परसो", 2),
     ("day after", 2),
+    ("day after tomorrow", 2),
     ("நாளை", 1),
     ("kal", 1),
     ("कल", 1),

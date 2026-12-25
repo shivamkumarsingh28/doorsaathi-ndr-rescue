@@ -1,0 +1,6 @@
+# Default brand config. WHY: tone picks a template variant; a disallowed action is
+# offered to OPS (timeline event), never executed by the bot.
+tone: polite
+languages: [en, hinglish, hi, ta]
+allowed_actions: [reattempt, address, prepaid, rto]
+ops_contact: support@dellivery.example

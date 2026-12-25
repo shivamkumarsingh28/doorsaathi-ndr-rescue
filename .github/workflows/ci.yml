@@ -7,6 +7,15 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ndr
+          POSTGRES_PASSWORD: ndr
+          POSTGRES_DB: ndr_rescue
+        ports: ["5432:5432"]
+        options: --health-cmd="pg_isready" --health-interval=5s --health-retries=5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -14,3 +23,6 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: pytest -q
+        env:
+          DATABASE_URL: postgresql+psycopg://ndr:ndr@localhost:5432/ndr_rescue
+      - run: py scripts/eval.py --messy 0 | tail -5

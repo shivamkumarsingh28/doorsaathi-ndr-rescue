@@ -11,10 +11,11 @@ from core.tms import idempotency_key
 
 
 class FakeTMS:
-    def __init__(self) -> None:
+    def __init__(self, friendly_pincodes: bool = False) -> None:
         self.fail_500_times = 0
         self.fail_429_times = 0
         self.drop_write_response_once = False
+        self.friendly_pincodes = friendly_pincodes
         self.requests: list[dict] = []
         self.writes: list[dict] = []  # applied writes (even when the response is "lost")
         self.seen_keys: dict[str, dict] = {}
@@ -65,6 +66,8 @@ class FakeTMS:
                 return httpx.Response(200, json=self.shipments[awb])
             if path.startswith("/v1/pincodes/"):
                 pin = path.split("/")[-1]
+                if self.friendly_pincodes and len(pin) == 6 and pin.isdigit():
+                    return httpx.Response(200, json={"pincode": pin, "valid": True, "serviceable": True})
                 return httpx.Response(200, json={"pincode": pin, "valid": True,
                                                  "serviceable": self.pincodes.get(pin, False)})
             if path.startswith("/v1/shipments/") and request.method == "POST":

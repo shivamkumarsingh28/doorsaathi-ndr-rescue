@@ -31,6 +31,13 @@ class EvalMessage(BaseModel):
     text: str
 
 
+@api.on_event("startup")
+def _install_log_scrubber() -> None:
+    # WHY: every log line in the process (incl. uvicorn access logs) passes the masker.
+    from core.privacy import install_masking
+    install_masking()
+
+
 def _ctx(transport=None) -> tuple[O.Ctx, TenantRegistry]:
     settings = get_settings()
     engine = make_engine(settings.database_url)

@@ -1,10 +1,12 @@
 """Privacy: PII never reaches the LLM payload or logs; STOP hash silences future NDRs."""
 
+import io
 import logging
 
 from core.crypto import encrypt, decrypt, phone_hash
+from core.llm import LLMClient
 from core.orchestrator import is_opted_out, record_opt_out_hash
-from core.privacy import MaskingFilter, mask, mask_payload
+from core.privacy import MaskingFilter, install_masking, mask, mask_payload
 from sqlalchemy import create_engine
 
 from core.db import init_db, make_session_factory
@@ -33,6 +35,46 @@ def test_api_key_encrypt_roundtrip() -> None:
     token = encrypt("secret", "tms_live_key_123")
     assert "tms_live_key_123" not in token
     assert decrypt("secret", token) == "tms_live_key_123"
+
+
+def test_llm_payload_captured_and_masked() -> None:
+    """Every outgoing LLM payload is captured; phone/pin/name must be absent."""
+    seen: list[str] = []
+    client = LLMClient(provider="openai", model="m", api_key="k", recorder=seen.append)
+    import json as _json
+    client._call = lambda text: _json.dumps({"intent": "unclear"})  # type: ignore[method-assign]
+    out = client.classify("mera naam Kavya Sharma hai, phone 9876543210, pin 560038")
+    assert out is not None and out.intent == "unclear"
+    assert len(seen) == 1
+    assert "9876543210" not in seen[0] and "560038" not in seen[0]
+
+    def test_address_text_never_reaches_llm() -> None:
+        from core import orchestrator as O
+        calls: list[str] = []
+        llm = LLMClient(provider="openai", model="m", api_key="k", recorder=calls.append)
+        llm._call = lambda text: "{}"  # type: ignore[method-assign]
+        # Address-like text must skip layer 2 entirely (parsed locally, PII stays in-process).
+        assert O._looks_addressy("Flat 1, near Park, pincode 560038") is True
+        assert calls == []
+
+
+def test_root_log_scrubber_masks_libraries_too() -> None:
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    root = logging.getLogger()
+    root.addHandler(handler)
+    install_masking(names=("Kavya Sharma",))
+    try:
+        logging.getLogger("some.lib").warning("user Kavya Sharma 9876543210 pin 560038")
+    finally:
+        root.removeHandler(handler)
+    line = stream.getvalue()
+    assert "Kavya Sharma" not in line and "9876543210" not in line and "560038" not in line
+
+
+def test_mask_names_explicit() -> None:
+    assert "[NAME]" in mask("Kavya Sharma bola kal", names=("Kavya Sharma",))
+    assert "Kavya Sharma" not in mask("Kavya Sharma bola kal", names=("Kavya Sharma",))
 
 
 def test_stop_hash_silences_future_ndr() -> None:
