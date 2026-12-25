@@ -1,0 +1,47 @@
+"""Privacy: PII never reaches the LLM payload or logs; STOP hash silences future NDRs."""
+
+import logging
+
+from core.crypto import encrypt, decrypt, phone_hash
+from core.orchestrator import is_opted_out, record_opt_out_hash
+from core.privacy import MaskingFilter, mask, mask_payload
+from sqlalchemy import create_engine
+
+from core.db import init_db, make_session_factory
+
+
+def test_mask_phone_and_pincode() -> None:
+    assert "[PHONE]" in mask("call 9876543210 now")
+    assert "9876543210" not in mask("call 9876543210 now")
+    assert "[PINCODE]" in mask("pincode 560038")
+    assert "560038" not in mask("pincode 560038")
+
+
+def test_mask_payload_nested() -> None:
+    out = mask_payload({"a": "phone 9876543210", "b": ["pin 560038"]})
+    assert "9876543210" not in str(out) and "560038" not in str(out)
+
+
+def test_log_filter_masks_records() -> None:
+    f = MaskingFilter()
+    record = logging.LogRecord("t", logging.INFO, __file__, 1, "user 9876543210 pin 560038", (), None)
+    assert f.filter(record) is True
+    assert "9876543210" not in record.msg and "560038" not in record.msg
+
+
+def test_api_key_encrypt_roundtrip() -> None:
+    token = encrypt("secret", "tms_live_key_123")
+    assert "tms_live_key_123" not in token
+    assert decrypt("secret", token) == "tms_live_key_123"
+
+
+def test_stop_hash_silences_future_ndr() -> None:
+    engine = create_engine("sqlite://")
+    init_db(engine)
+    s = make_session_factory(engine)()
+    assert is_opted_out(s, "9876543210", "salt") is False
+    record_opt_out_hash(s, "9876543210", "salt")
+    assert is_opted_out(s, "9876543210", "salt") is True
+    # WHY salted hash: the raw phone is nowhere in the table.
+    rows = s.execute(__import__("sqlalchemy").text("select phone_hash from opt_out")).all()
+    assert all("9876543210" not in r[0] for r in rows)
