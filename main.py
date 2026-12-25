@@ -16,8 +16,24 @@ from api.routes import api
 @asynccontextmanager
 async def lifespan(app: "st.App"):  # type: ignore[name-defined]
     # WHY: mounted sub-app lifespans do NOT run on their own; enter them here.
+    # WHY worker here, never in a Streamlit script: scripts rerun on every click,
+    # which would start one poller per click. Lifespan runs exactly once.
     async with api.router.lifespan_context(api):
-        yield {"api": api}
+        from core import store
+        from core.config import get_settings
+        from core.tenants import TenantRegistry
+        from core.worker import Worker
+        settings = get_settings()
+        store.setup()
+        registry = TenantRegistry(settings)
+        tenant_id = registry.tenant_id(settings.tms_api_key) if settings.tms_api_key else "pilot"
+        worker = Worker(store, registry, tenant_id, settings.tms_api_key,
+                        cap=settings.auto_outreach_limit)
+        worker.start()
+        try:
+            yield {"api": api, "worker": worker}
+        finally:
+            worker.stop()
 
 
 app = st.App(

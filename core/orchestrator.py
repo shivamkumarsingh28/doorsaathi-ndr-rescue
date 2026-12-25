@@ -388,6 +388,8 @@ def is_opted_out(session: Session, phone: str, salt: str) -> bool:
 
 
 def due_for_reminder(conv: Conversation, clock: Clock, after_seconds: int) -> bool:
+    # WHY: sqlite drops tzinfo, postgres keeps it — compare naive UTC both ways.
+    # (sqlite stores the wall-clock reading of an aware datetime, so naive-now matches it.)
     if conv.state != ST.AWAITING_REPLY or conv.last_bot_at is None:
         return False
     last = conv.last_bot_at.replace(tzinfo=None) if conv.last_bot_at.tzinfo else conv.last_bot_at

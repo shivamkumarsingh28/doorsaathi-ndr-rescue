@@ -4,6 +4,8 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from core import orchestrator as O
+from core import store
+from core import worker as W
 from core.clock import Clock
 from core.config import get_settings
 from core.crypto import new_conversation_token
@@ -91,3 +93,73 @@ def eval_message(conversation_id: str, body: EvalMessage) -> dict:
     texts = O.handle_message(ctx, conv, body.text, tms_key=key, tenant_id=conv.tenant_id)
     ctx.session.close()  # reply only after ALL work incl. TMS write is finished
     return {"messages": [{"text": t} for t in texts]}
+
+
+class ChatStart(BaseModel):
+    awb: str
+
+
+class ChatMessage(BaseModel):
+    text: str
+
+
+def _chat_ctx():
+    """Chat path: shared store session + registry. Tests monkeypatch store.make_ctx."""
+    try:
+        session = store.get_session()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"db unavailable: {type(exc).__name__}") from exc
+    return store.make_ctx(session)
+
+
+@api.post("/chat/start")
+def chat_start(body: ChatStart) -> dict:
+    """Customer web chat entry: find-or-open conversation for an AWB, return token + history."""
+    ctx, registry = _chat_ctx()
+    session = ctx.session
+    try:
+        conv = session.query(Conversation).filter_by(awb=body.awb).order_by(
+            Conversation.id.desc()).first()
+        if conv is None:
+            raise HTTPException(status_code=404, detail="no conversation for this AWB yet")
+        history = session.query(Message).filter_by(conversation_id=conv.id).order_by(Message.id).all()
+        return {"token": conv.token, "state": conv.state,
+                "messages": [{"direction": m.direction, "text": m.text} for m in history]}
+    finally:
+        session.close()
+
+
+@api.post("/chat/{token}/messages")
+def chat_message(token: str, body: ChatMessage) -> dict:
+    """Web chat: SAME orchestrator path as eval hooks (no separate test logic)."""
+    ctx, registry = _chat_ctx()
+    session = ctx.session
+    try:
+        conv = session.query(Conversation).filter_by(token=token).one_or_none()
+        if conv is None:
+            raise HTTPException(status_code=404, detail="unknown conversation")
+        tenant = session.get(Tenant, conv.tenant_id)
+        key = registry.open(tenant.encrypted_key) if tenant else ""
+        texts = O.handle_message(ctx, conv, body.text, tms_key=key, tenant_id=conv.tenant_id)
+        return {"messages": [{"text": t} for t in texts], "state": conv.state}
+    finally:
+        session.close()
+
+
+@api.post("/webhooks/tms")
+def tms_webhook(body: dict) -> dict:
+    """TMS ndr.created delivery. Same ingest path as the poller (deduped)."""
+    settings = get_settings()
+    try:
+        session = store.get_session()
+    except Exception as exc:
+        # WHY: 503 (not 500) tells the TMS to retry the delivery later.
+        raise HTTPException(status_code=503, detail=f"db unavailable: {type(exc).__name__}") from exc
+    try:
+        registry = TenantRegistry(settings)
+        tenant_id = registry.tenant_id(settings.tms_api_key)
+        ndr = body.get("ndr") or body
+        token = W.ingest_ndr(store, registry, tenant_id, ndr, cap=settings.auto_outreach_limit)
+        return {"accepted": True, "token": token}
+    finally:
+        session.close()

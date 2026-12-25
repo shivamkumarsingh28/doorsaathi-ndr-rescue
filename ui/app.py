@@ -1,4 +1,6 @@
+"""DoorSaathi home. WHY: thin landing; chat + console live on their own pages."""
+
 import streamlit as st
 
 st.title("DoorSaathi NDR Rescue")
-st.write("Coming soon: customer chat and ops console live here.")
+st.write("Customer chat: Chat page par apna link kholo. Ops team: Console page par login karo.")
