@@ -146,6 +146,17 @@ def chat_message(token: str, body: ChatMessage) -> dict:
         session.close()
 
 
+@api.get("/ops/metrics")
+def ops_metrics() -> dict:
+    """Metrics JSON for the console. Formulas ship alongside in FORMULAS."""
+    from core import metrics as M
+    session = store.get_session()
+    try:
+        return {"metrics": M.compute(session), "formulas": M.FORMULAS}
+    finally:
+        session.close()
+
+
 @api.post("/webhooks/tms")
 def tms_webhook(body: dict) -> dict:
     """TMS ndr.created delivery. Same ingest path as the poller (deduped)."""

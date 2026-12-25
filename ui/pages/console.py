@@ -22,7 +22,42 @@ status = st.selectbox("State", ["all", "AWAITING_REPLY", "COLLECTING", "AWAITING
                                 "RESOLVED", "WRITE_FAILED", "HANDED_TO_OPS", "HUMAN_TAKEOVER", "OPTED_OUT"])
 reason = st.selectbox("Reason", ["all", "CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE",
                                  "CUSTOMER_REFUSED", "COD_NOT_READY", "FUTURE_DELIVERY_REQUESTED"])
+language = st.selectbox("Language", ["all", "en", "hinglish", "hi", "ta"])
 query = st.text_input("Khoj (AWB / brand)")
+
+with st.expander("Metrics (formula ke saath)"):
+    from core import metrics as M
+    session_m = store_mod.get_session()
+    try:
+        data = M.compute(session_m)
+    finally:
+        session_m.close()
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Contacted", data["contacted"])
+    c2.metric("Replied", data["replied"])
+    c3.metric("Resolved", data["resolved"])
+    c4.metric("Rescued %", f"{data['rescued_pct']}%")
+    st.caption("Rescued = customer fixed it (confirmed re-attempt / address fix / prepaid), NOT parcel delivered.")
+    st.write(f"Median resolve: {data['median_minutes']} min | 30-min reach: {data['within_30_min']} | "
+             f"Write failures: {data['write_failures']} | INR/rescued: {data['inr_per_rescued']}")
+    for name, formula in M.FORMULAS:
+        st.caption(f"{name}: {formula}")
+
+with st.expander("Waiting NDRs (poller ne dekhe, outreach baaki)"):
+    session_w = store_mod.get_session()
+    try:
+        from core.db import Conversation as _C
+        from datetime import datetime as _dt
+        waiting = session_w.query(_C).filter(_C.state.in_(["NEW", "AWAITING_REPLY"])).order_by(
+            _C.id.desc()).limit(20).all()
+        for w in waiting:
+            age = ""
+            if w.created_at:
+                mins = int((_dt.now() - w.created_at.replace(tzinfo=None)).total_seconds() // 60)
+                age = f"{mins} min old"
+            st.write(f"- {w.awb} · {w.reason_code} · {w.state} · {age}")
+    finally:
+        session_w.close()
 
 
 @st.fragment(run_every=5)
@@ -35,10 +70,13 @@ def conv_list(status: str, reason: str, query: str) -> None:
             q = [c for c in q if c.state == status]
         if reason != "all":
             q = [c for c in q if c.reason_code == reason]
+        if language != "all":
+            q = [c for c in q if c.language == language]
         if query:
             q = [c for c in q if query.lower() in c.awb.lower() or query.lower() in c.brand.lower()]
         for c in q[:50]:
-            label = f"{c.awb} · {c.reason_code} · {c.state} · {c.brand}"
+            # WHY: phone numbers are masked in the console (M6) — AWB is the identifier.
+            label = f"{c.awb} · {c.reason_code} · {c.state} · {c.language} · {c.brand}"
             if st.button(label, key=f"conv-{c.id}"):
                 st.session_state["selected"] = c.id
                 st.rerun()
