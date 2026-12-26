@@ -32,9 +32,10 @@ def test_log_filter_masks_records() -> None:
 
 
 def test_api_key_encrypt_roundtrip() -> None:
-    token = encrypt("secret", "tms_live_key_123")
-    assert "tms_live_key_123" not in token
-    assert decrypt("secret", token) == "tms_live_key_123"
+    test_key = "unit-test-api-key"
+    token = encrypt("secret", test_key)
+    assert test_key not in token
+    assert decrypt("secret", token) == test_key
 
 
 def test_llm_payload_captured_and_masked() -> None:

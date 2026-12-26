@@ -9,5 +9,7 @@ services:
         sync: false
       - key: TMS_API_KEY
         sync: false
+      - key: OPS_PASSWORD
+        sync: false
       - key: ENABLE_EVAL_HOOKS
         value: "false"
