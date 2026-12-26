@@ -5,10 +5,11 @@
 *.pem
 *.key
 
-# Provided materials — must stay out of the public repo
+# Provided materials + prompt — must stay out of the public repo
 brief/
 data/
 learn/
+MASTER_PROMPT.md
 
 # Python
 __pycache__/
