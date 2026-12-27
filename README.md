@@ -8,6 +8,7 @@ DoorSaathi helps resolve failed deliveries (NDRs): it reads NDRs from a TMS, col
 **Live demo:** [doorsaathi.onrender.com](https://doorsaathi.onrender.com/)
 **Health check:** [/api/health](https://doorsaathi.onrender.com/api/health) - returned `{"status":"ok"}` when checked.
 
+**Console OPs password** == Hello_123
 📐 [View Full System Architecture](./architecture.md)
 
 
