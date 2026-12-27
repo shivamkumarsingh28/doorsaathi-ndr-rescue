@@ -1,19 +1,19 @@
 """Ops console: login, live list with filters, conversation + timeline, takeover /
 release, human reply, safe retry of failed writes. Bot stays silent on takeover."""
 
-import os
 import secrets
 
 import streamlit as st
 
 from core import store as store_mod
+from core.config import get_settings
 
 st.title("DoorSaathi — Ops Console")
 
 if not st.session_state.get("ops_ok"):
     password = st.text_input("Password", type="password")
     if st.button("Login"):
-        configured_password = os.environ.get("OPS_PASSWORD")
+        configured_password = get_settings().ops_password
         if not configured_password:
             st.error("Ops login is disabled until OPS_PASSWORD is configured.")
         elif password and secrets.compare_digest(password, configured_password):

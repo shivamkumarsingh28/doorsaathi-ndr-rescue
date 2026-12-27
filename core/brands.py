@@ -8,6 +8,8 @@ import os
 
 import yaml
 
+from core.config import get_settings
+
 DEFAULT = {"tone": "polite", "languages": ["en", "hinglish", "hi", "ta"],
            "allowed_actions": ["reattempt", "address", "prepaid", "rto"],
            "ops_contact": "support@dellivery.example"}
@@ -16,8 +18,9 @@ _CACHE: dict[str, dict] = {}
 
 
 def brand_dir() -> str:
-    return os.environ.get("BRANDS_DIR", os.path.join(os.path.dirname(
-        os.path.dirname(os.path.abspath(__file__))), "brands"))
+    return get_settings().brands_dir or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "brands"
+    )
 
 
 def load_brand(brand: str) -> dict:

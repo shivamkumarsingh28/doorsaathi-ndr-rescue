@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     reminder_after_seconds: int = 3600
     auto_outreach_limit: int = 50
+    ops_password: str = ""
+    brands_dir: str = ""
 
 
 def get_settings() -> Settings:

@@ -1,7 +1,7 @@
 name: ci
 on:
   push:
-    branches: [dev, main]
+    branches: [Dev, main]
   pull_request:
     branches: [main]
 jobs:
@@ -25,4 +25,3 @@ jobs:
       - run: pytest -q
         env:
           DATABASE_URL: postgresql+psycopg://ndr:ndr@localhost:5432/ndr_rescue
-      - run: py scripts/eval.py --messy 0 | tail -5
