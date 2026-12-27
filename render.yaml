@@ -9,6 +9,10 @@ services:
         sync: false
       - key: TMS_API_KEY
         sync: false
+      - key: APP_SECRET_KEY
+        sync: false
+      - key: OPT_OUT_SALT
+        sync: false
       - key: OPS_PASSWORD
         sync: false
       - key: ENABLE_EVAL_HOOKS
