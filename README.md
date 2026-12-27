@@ -1,9 +1,13 @@
 # DoorSaathi - NDR Rescue
 
 DoorSaathi helps resolve failed deliveries (NDRs): it reads NDRs from a TMS, collects a customer-confirmed fix in a web chat, writes the outcome back, and gives operations a console.
+🎥 [Watch the Project Demo on YouTube](https://youtu.be/pluijS7i32A)
 
 **Live demo:** [doorsaathi.onrender.com](https://doorsaathi.onrender.com/)
 **Health check:** [/api/health](https://doorsaathi.onrender.com/api/health) - returned `{"status":"ok"}` when checked.
+
+📐 [View Full System Architecture](./architecture.md)
+
 
 This is a pilot web app, not a WhatsApp integration. Tests use SQLite and a fake TMS unless stated otherwise.
 
