@@ -2,7 +2,7 @@
 
 DoorSaathi helps resolve failed deliveries (NDRs): it reads NDRs from a TMS, collects a customer-confirmed fix in a web chat, writes the outcome back, and gives operations a console.
 🎥 [Watch the Project Demo on YouTube](https://youtu.be/pluijS7i32A)
-
+🎥 [Watch the Project Demo on Linkedin](https://www.linkedin.com/posts/shivamsaeeam_doorsaathi-ai-buildinpublic-activity-7542838188348960768-jUOJ?utm_source=share&utm_medium=member_desktop&rcm=ACoAAC082l8BLBdyvYHkvcqozqGrLX8pY5uOqKE)
 **Live demo:** [doorsaathi.onrender.com](https://doorsaathi.onrender.com/)
 **Health check:** [/api/health](https://doorsaathi.onrender.com/api/health) - returned `{"status":"ok"}` when checked.
 
