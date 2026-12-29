@@ -7,10 +7,10 @@ DoorSaathi helps resolve failed deliveries (NDRs): it reads NDRs from a TMS, col
 
 🚀 Live Demo & Hosting Behavior
 
-The backend/application is deployed on Render (Free Instance). Please keep the following platform limitations in mind when testing the live link: [1] (https://render.com/docs/free)
+The backend/application is deployed on Render (Free Instance). Please keep the following platform limitations in mind when testing the live link
 • Auto-Sleep (Spin-Down): Render automatically puts free web services to sleep after 15 minutes of inactivity (no incoming HTTP requests or WebSocket traffic) to manage free monthly instance hours (750 hours/month).
 • Wake-Up Time: Visiting the link while the server is asleep triggers an automatic spin-up, which takes approximately 50–60 seconds. Please wait a moment on the initial load.
-• Ephemeral Storage: Any temporary files saved to the local disk are reset whenever the instance spins down or redeploys. [1] (https://render.com/articles/do-render-apps-sleep-or-have-cold-starts), [2] (https://render.com/docs/free)
+• Ephemeral Storage: Any temporary files saved to the local disk are reset whenever the instance spins down or redeploys. 
 
 **Live demo:** [doorsaathi.onrender.com](https://doorsaathi.onrender.com/)
 **Health check:** [/api/health](https://doorsaathi.onrender.com/api/health) - returned `{"status":"ok"}` when checked.
